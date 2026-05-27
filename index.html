@@ -1,0 +1,1043 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ALHADI-qr scanner</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --primary-hover: #4338ca;
+            --bg-light: #f8fafc;
+            --card-bg: #ffffff;
+            --border-color: #e2e8f0;
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --success: #10b981;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--bg-light);
+            min-height: 100vh;
+            color: var(--text-main);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        /* Top Navbar */
+        .navbar {
+            width: 100%;
+            max-width: 480px;
+            background: var(--card-bg);
+            border-bottom: 1px solid var(--border-color);
+            padding: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .nav-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .menu-btn {
+            background: none;
+            border: none;
+            cursor: pointer;
+            color: var(--text-main);
+            padding: 4px;
+        }
+
+        .app-title {
+            font-size: 1.25rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            background: linear-gradient(to right, #4f46e5, #06b6d4);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        /* Dropdown Menu */
+        .dropdown-menu {
+            position: absolute;
+            top: 60px;
+            left: 16px;
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            width: 200px;
+            display: none;
+            flex-direction: column;
+            overflow: hidden;
+            z-index: 200;
+        }
+
+        .dropdown-item {
+            padding: 14px 16px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: none;
+            border: none;
+            text-align: left;
+            font-size: 0.95rem;
+            font-weight: 500;
+            color: var(--text-main);
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .dropdown-item:hover, .dropdown-item.active {
+            background: #f1f5f9;
+            color: var(--primary);
+        }
+
+        /* Main Container */
+        .main-content {
+            width: 100%;
+            max-width: 480px;
+            padding: 16px;
+            flex: 1;
+        }
+
+        .page {
+            display: none;
+        }
+
+        .page.active {
+            display: block;
+        }
+
+        /* ==================== SCANNER UI ==================== */
+        .scanner-controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+            background: var(--card-bg);
+            padding: 12px;
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+        }
+
+        .control-btn {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: #f1f5f9;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 0.85rem;
+            color: var(--text-main);
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .control-btn:hover {
+            background: #e2e8f0;
+        }
+
+        .control-btn i {
+            width: 18px;
+            height: 18px;
+        }
+
+        .scanner-wrapper {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 1;
+            background: #000;
+            border-radius: 24px;
+            overflow: hidden;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+        }
+
+        #reader {
+            width: 100% !important;
+            height: 100% !important;
+            border: none !important;
+        }
+
+        #reader video {
+            object-fit: cover !important;
+            width: 100% !important;
+            height: 100% !important;
+        }
+
+        /* CRITICAL FIX: Hiding html5-qrcode library's internal default borders, frames & 4 corner brackets completely */
+        #reader > div:first-child {
+            display: none !important;
+        }
+        #reader__border_shifter {
+            border: none !important;
+            display: none !important;
+        }
+        #reader__scan_region > div {
+            border: none !important;
+            box-shadow: none !important;
+        }
+        /* Removes the specific four corner bracket lines generated by the library */
+        #reader__scan_region svg {
+            display: none !important;
+        }
+
+        /* Custom Scanner Overlay (Green Box & Laser Line) */
+        .scanner-overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+        }
+
+        .scan-box {
+            width: 70%;
+            height: 70%;
+            border: 4px solid var(--success);
+            border-radius: 16px;
+            position: relative;
+            box-shadow: 0 0 0 4000px rgba(0, 0, 0, 0.4);
+        }
+
+        .laser-line {
+            position: absolute;
+            width: 100%;
+            height: 3px;
+            background: var(--success);
+            box-shadow: 0 0 12px var(--success), 0 0 20px var(--success);
+            top: 0;
+            animation: scanAnimation 2.5s linear infinite;
+        }
+
+        @keyframes scanAnimation {
+            0% { top: 0%; }
+            50% { top: 100%; }
+            100% { top: 0%; }
+        }
+
+        /* ==================== NEW RESULT PAGE UI ==================== */
+        .result-container {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 24px;
+            padding: 24px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.04);
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .result-header-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 12px;
+        }
+
+        .type-badge {
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            padding: 4px 10px;
+            border-radius: 20px;
+            background: #e0e7ff;
+            color: var(--primary);
+        }
+
+        .result-display-box {
+            background: #f8fafc;
+            border: 1px solid var(--border-color);
+            padding: 16px;
+            border-radius: 14px;
+            font-size: 1rem;
+            font-weight: 500;
+            line-height: 1.5;
+            word-break: break-all;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .button-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .action-button {
+            width: 100%;
+            padding: 14px;
+            border-radius: 12px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            border: none;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: background 0.2s;
+        }
+
+        .btn-action-primary { background: var(--primary); color: white; }
+        .btn-action-primary:active { background: var(--primary-hover); }
+        .btn-action-share { background: #f1f5f9; color: var(--text-main); border: 1px solid var(--border-color); }
+        .btn-action-share:active { background: #e2e8f0; }
+        .btn-action-back { background: transparent; color: var(--text-muted); font-weight: 500; }
+
+        /* ==================== HISTORY UI ==================== */
+        .history-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-top: 12px;
+        }
+
+        .history-item {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            padding: 14px;
+            border-radius: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .history-info {
+            flex: 1;
+            padding-right: 12px;
+        }
+
+        .history-data {
+            font-weight: 600;
+            font-size: 0.95rem;
+            word-break: break-all;
+        }
+
+        .history-time {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            margin-top: 4px;
+        }
+
+        .action-icon-btn {
+            background: none;
+            border: none;
+            color: var(--primary);
+            cursor: pointer;
+            padding: 6px;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: var(--text-muted);
+        }
+
+        /* ==================== GENERATOR UI ==================== */
+        .app-container {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            padding: 24px;
+            border-radius: 24px;
+            width: 100%;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.04);
+        }
+
+        .workspace {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .input-block {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .input-block label {
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .input-field {
+            background: #f8fafc;
+            border: 1px solid var(--border-color);
+            padding: 14px;
+            border-radius: 12px;
+            color: var(--text-main);
+            font-size: 0.95rem;
+            outline: none;
+            transition: all 0.2s ease;
+        }
+
+        .input-field:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+        }
+
+        .file-zone {
+            position: relative;
+            border: 1px dashed var(--border-color);
+            padding: 14px;
+            border-radius: 12px;
+            text-align: center;
+            background: #f8fafc;
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            transition: 0.2s;
+        }
+
+        .file-zone input[type="file"] {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            opacity: 0;
+            cursor: pointer;
+        }
+
+        #upload-status {
+            font-size: 0.8rem;
+            font-weight: 500;
+            margin-top: 4px;
+            display: block;
+        }
+
+        .palette-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            padding: 4px 0;
+        }
+
+        .color-dot {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            cursor: pointer;
+            border: 3px solid transparent;
+            transition: transform 0.2s ease, border-color 0.2s ease;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+        }
+
+        .color-dot.active {
+            border-color: var(--text-main);
+            transform: scale(1.08);
+        }
+
+        .slider-block input[type="range"] {
+            width: 100%;
+            accent-color: var(--primary);
+            height: 6px;
+            border-radius: 3px;
+            background: #e2e8f0;
+            outline: none;
+            margin-top: 6px;
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 15px;
+            border-radius: 12px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+            margin-top: 8px;
+        }
+
+        .btn-primary:active {
+            background: var(--primary-hover);
+        }
+
+        .display-panel {
+            margin-top: 24px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 20px;
+            border: 1px solid var(--border-color);
+        }
+
+        .qr-frame {
+            position: relative;
+            background: #ffffff;
+            padding: 16px;
+            border-radius: 14px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+        }
+
+        #qrcode canvas, #qrcode img {
+            display: block;
+            max-width: 100%;
+            height: auto;
+        }
+
+        .center-logo-overlay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 40px;
+            height: 40px;
+            background: #ffffff;
+            padding: 2px;
+            border-radius: 6px;
+            object-fit: contain;
+            display: none;
+        }
+
+        .btn-secondary {
+            margin-top: 20px;
+            background: var(--success);
+            color: white;
+            border: none;
+            padding: 14px;
+            border-radius: 12px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            width: 100%;
+            transition: background 0.2s;
+        }
+
+        .btn-secondary:disabled {
+            background: #cbd5e1;
+            color: #94a3b8;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body>
+
+    <nav class="navbar">
+        <div class="nav-left">
+            <button class="menu-btn" id="menu-toggle">
+                <i data-lucide="menu"></i>
+            </button>
+            <span class="app-title" id="page-header-title">ALHADI-qr scan</span>
+        </div>
+        <div>
+            <i data-lucide="qr-code" style="color: var(--primary)"></i>
+        </div>
+
+        <div class="dropdown-menu" id="dropdown">
+            <button class="dropdown-item active" onclick="switchPage('scan', 'SCAN QR')">
+                <i data-lucide="scan"></i> SCAN QR
+            </button>
+            <button class="dropdown-item" onclick="switchPage('generate', 'GENERATE QR')">
+                <i data-lucide="plus-circle"></i> GENERATE QR
+            </button>
+            <button class="dropdown-item" onclick="switchPage('history', 'HISTORY')">
+                <i data-lucide="history"></i> HISTORY
+            </button>
+        </div>
+    </nav>
+
+    <main class="main-content">
+
+        <div id="page-scan" class="page active">
+            <div class="scanner-controls">
+                <button class="control-btn" onclick="triggerFileScanner()">
+                    <i data-lucide="image"></i> Gallery
+                </button>
+                <input type="file" id="file-scan-input" accept="image/*" style="display: none;">
+
+                <button class="control-btn" id="flashlight-btn">
+                    <i data-lucide="zap"></i> Flashlight
+                </button>
+            </div>
+
+            <div class="scanner-wrapper">
+                <div id="reader"></div>
+                <div class="scanner-overlay" id="scanner-custom-overlay">
+                    <div class="scan-box">
+                        <div class="laser-line"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="page-result" class="page">
+            <div class="result-container">
+                <div class="result-header-group">
+                    <i data-lucide="file-text" id="result-type-icon" style="color:var(--primary);"></i>
+                    <span class="type-badge" id="result-type-badge">TEXT</span>
+                </div>
+                
+                <div class="result-display-box" id="result-text-content">---</div>
+
+                <div class="button-stack">
+                    <button class="action-button btn-action-primary" id="btn-primary-action">
+                        <i data-lucide="globe"></i> <span>Action</span>
+                    </button>
+                    <button class="action-button btn-action-share" id="btn-share-action">
+                        <i data-lucide="share-2"></i> Share Result
+                    </button>
+                    <button class="action-button btn-action-share" id="btn-copy-action">
+                        <i data-lucide="copy"></i> Copy to Clipboard
+                    </button>
+                    <button class="action-button btn-action-back" onclick="switchPage('scan', 'SCAN QR')">
+                        <i data-lucide="arrow-left"></i> Scan Another QR
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div id="page-generate" class="page">
+            <div class="app-container">
+                <div class="workspace">
+                    <div class="input-block">
+                        <label>Content URI / Text</label>
+                        <input type="text" id="qr-text" class="input-field" placeholder="Enter link or text here...">
+                    </div>
+
+                    <div class="input-block">
+                        <label>Branding Logo</label>
+                        <div class="file-zone">
+                            <span id="file-label">Tap to upload branding image</span>
+                            <input type="file" id="logo-input" accept="image/*">
+                        </div>
+                        <span id="upload-status"></span>
+                    </div>
+
+                    <div class="input-block">
+                        <label>Select QR Theme Color</label>
+                        <div class="palette-container">
+                            <div class="color-dot active" data-color="#0b132b" style="background: #0b132b;"></div> 
+                            <div class="color-dot" data-color="#3b82f6" style="background: #3b82f6;"></div> 
+                            <div class="color-dot" data-color="#10b981" style="background: #10b981;"></div> 
+                            <div class="color-dot" data-color="#ef4444" style="background: #ef4444;"></div> 
+                            <div class="color-dot" data-color="#8b5cf6" style="background: #8b5cf6;"></div> 
+                            <div class="color-dot" data-color="#f59e0b" style="background: #f59e0b;"></div> 
+                            <div class="color-dot" data-color="#db2777" style="background: #db2777;"></div> 
+                        </div>
+                    </div>
+                    
+                    <div class="input-block slider-block">
+                        <label>Logo Scale / Size Control</label>
+                        <input type="range" id="logo-size" min="30" max="52" value="40">
+                    </div>
+
+                    <button id="generate-btn" class="btn-primary">Generate Studio QR</button>
+                </div>
+
+                <div class="display-panel">
+                    <div class="qr-frame">
+                        <div id="qrcode"></div>
+                        <img id="qr-logo" class="center-logo-overlay" src="" alt="Branding Logo">
+                    </div>
+                    <button id="download-btn" class="btn-secondary" disabled>Export Asset (PNG)</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="page-history" class="page">
+            <div class="history-list" id="history-container">
+                </div>
+        </div>
+
+    </main>
+
+    <script>
+        let html5QrCode;
+        let isFlashOn = false;
+        let historyData = JSON.parse(localStorage.getItem('qr_history')) || [];
+
+        document.addEventListener("DOMContentLoaded", () => {
+            lucide.createIcons();
+            initScanner();
+            renderHistory();
+        });
+
+        const menuToggle = document.getElementById("menu-toggle");
+        const dropdown = document.getElementById("dropdown");
+        
+        menuToggle.addEventListener("click", (e) => {
+            e.stopPropagation();
+            dropdown.style.display = dropdown.style.display === "flex" ? "none" : "flex";
+        });
+
+        document.addEventListener("click", () => {
+            dropdown.style.display = "none";
+        });
+
+        function switchPage(pageId, pageTitle) {
+            document.querySelectorAll('.page').forEach(page => page.classList.remove('active'));
+            document.querySelectorAll('.dropdown-item').forEach(item => item.classList.remove('active'));
+            
+            document.getElementById(`page-${pageId}`).classList.add('active');
+            document.getElementById('page-header-title').innerText = pageTitle;
+            
+            // Highlight dropdown active button conditionally
+            document.querySelectorAll('.dropdown-menu button').forEach(btn => {
+                if(btn.innerText.includes(pageTitle)) btn.classList.add('active');
+            });
+
+            if (pageId === 'scan') {
+                initScanner();
+            } else {
+                stopScanner();
+            }
+        }
+
+        // ==================== SCANNER CORE MODULE ====================
+        function initScanner() {
+            if (!html5QrCode) {
+                html5QrCode = new Html5Qrcode("reader");
+            }
+            
+            if (!html5QrCode.isScanning) {
+                const config = { fps: 15, qrbox: (width, height) => { return { width: width * 0.8, height: height * 0.8 } } };
+                
+                html5QrCode.start({ facingMode: "environment" }, config, onScanSuccess)
+                .catch(err => console.error("Camera entry failed: ", err));
+            }
+        }
+
+        function stopScanner() {
+            return new Promise((resolve) => {
+                if (html5QrCode && html5QrCode.isScanning) {
+                    html5QrCode.stop().then(() => {
+                        isFlashOn = false;
+                        updateFlashlightIcon();
+                        resolve();
+                    }).catch(err => {
+                        console.error("Failed to stop scanner: ", err);
+                        resolve();
+                    });
+                } else {
+                    resolve();
+                }
+            });
+        }
+
+        // Processing scan results and routing to separate Page
+        function onScanSuccess(decodedText) {
+            saveToHistory(decodedText);
+            stopScanner().then(() => {
+                showResultPage(decodedText);
+            });
+        }
+
+        // ==================== NEW RESULT ROUTING ENGINE ====================
+        function showResultPage(text) {
+            switchPage('result', 'SCAN RESULT');
+            
+            const displayBox = document.getElementById('result-text-content');
+            const typeBadge = document.getElementById('result-type-badge');
+            const typeIcon = document.getElementById('result-type-icon');
+            const primaryBtn = document.getElementById('btn-primary-action');
+            const shareBtn = document.getElementById('btn-share-action');
+            const copyBtn = document.getElementById('btn-copy-action');
+
+            displayBox.innerText = text;
+
+            // Detect QR Content Type
+            let qrType = "text"; 
+            if (text.startsWith("http://") || text.startsWith("https://")) {
+                qrType = "url";
+            } else if (text.toUpperCase().startsWith("WIFI:")) {
+                qrType = "wifi";
+            }
+
+            // UI and Action Configuration based on type
+            if (qrType === "url") {
+                typeBadge.innerText = "URL / Link";
+                typeBadge.style.background = "#e0f2fe";
+                typeBadge.style.color = "#0284c7";
+                typeIcon.setAttribute('data-lucide', 'link-2');
+                
+                primaryBtn.innerHTML = `<i data-lucide="external-link"></i> <span>Open Link</span>`;
+                primaryBtn.onclick = () => window.open(text, '_blank');
+
+            } else if (qrType === "wifi") {
+                typeBadge.innerText = "WiFi Network";
+                typeBadge.style.background = "#dcfce7";
+                typeBadge.style.color = "#15803d";
+                typeIcon.setAttribute('data-lucide', 'wifi');
+                
+                primaryBtn.innerHTML = `<i data-lucide="wifi-dialog"></i> <span>Connect Network</span>`;
+                primaryBtn.onclick = () => {
+                    // Extracting SSID name from typical format WIFI:S:MyNetworkName;P:Pass;;
+                    const ssidMatch = text.match(/S:([^;]+)/i);
+                    const ssid = ssidMatch ? ssidMatch[1] : "WiFi";
+                    alert(`To connect to "${ssid}", please use your system settings with the credential details shown above.`);
+                };
+
+            } else { // Text Type Content fallback
+                typeBadge.innerText = "Text Content";
+                typeBadge.style.background = "#f1f5f9";
+                typeBadge.style.color = "#475569";
+                typeIcon.setAttribute('data-lucide', 'file-text');
+                
+                primaryBtn.innerHTML = `<i data-lucide="search"></i> <span>Web Search</span>`;
+                primaryBtn.onclick = () => window.open(`https://www.google.com/search?q=${encodeURIComponent(text)}`, '_blank');
+            }
+
+            // Setup Universal Actions (Copy & Web Native Share API)
+            copyBtn.onclick = () => {
+                navigator.clipboard.writeText(text);
+                alert("Copied to clipboard successfully!");
+            };
+
+            shareBtn.onclick = () => {
+                if (navigator.share) {
+                    navigator.share({ title: 'Scanned QR Content via ALHADI', text: text })
+                    .catch(err => console.log(err));
+                } else {
+                    alert("Sharing API not supported on this device browser. Please use Copy button.");
+                }
+            };
+
+            lucide.createIcons();
+        }
+
+        function triggerFileScanner() {
+            document.getElementById('file-scan-input').click();
+        }
+
+        document.getElementById('file-scan-input').addEventListener('change', e => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            stopScanner().then(() => {
+                if (!html5QrCode) html5QrCode = new Html5Qrcode("reader");
+                
+                html5QrCode.scanFile(file, true)
+                .then(decodedText => {
+                    showResultPage(decodedText);
+                })
+                .catch(err => {
+                    alert("Error: No valid QR code detected in this image asset.");
+                    initScanner();
+                });
+            });
+        });
+
+        document.getElementById('flashlight-btn').addEventListener('click', () => {
+            if (html5QrCode && html5QrCode.isScanning) {
+                isFlashOn = !isFlashOn;
+                html5QrCode.applyVideoConstraints({ advanced: [{ torch: isFlashOn }] })
+                .then(() => updateFlashlightIcon())
+                .catch(() => {
+                    alert("Flashlight not supported on this device/browser.");
+                    isFlashOn = false;
+                });
+            }
+        });
+
+        function updateFlashlightIcon() {
+            const btn = document.getElementById('flashlight-btn');
+            if (isFlashOn) {
+                btn.style.background = "var(--primary)";
+                btn.style.color = "#ffffff";
+            } else {
+                btn.style.background = "#f1f5f9";
+                btn.style.color = "var(--text-main)";
+            }
+        }
+
+        // ==================== HISTORY STORAGE ENGINE ====================
+        function saveToHistory(text) {
+            if(historyData.length > 0 && historyData[0].text === text) return;
+
+            const entry = { text: text, time: new Date().toLocaleString() };
+            historyData.unshift(entry);
+            localStorage.setItem('qr_history', JSON.stringify(historyData));
+            renderHistory();
+        }
+
+        function renderHistory() {
+            const container = document.getElementById("history-container");
+            container.innerHTML = "";
+
+            if(historyData.length === 0) {
+                container.innerHTML = `<div class="empty-state"><i data-lucide="folder-open" style="margin:auto; margin-bottom:8px;"></i>No scan history available yet.</div>`;
+                lucide.createIcons();
+                return;
+            }
+
+            historyData.forEach((item, index) => {
+                const row = document.createElement("div");
+                row.className = "history-item";
+                row.innerHTML = `
+                    <div class="history-info" onclick="showResultPage(\`${escapeHtml(item.text).replace(/`/g, '\\`').replace(/\$/g, '\\$')}\`)">
+                        <div class="history-data">${escapeHtml(item.text)}</div>
+                        <div class="history-time">${item.time}</div>
+                    </div>
+                    <button class="action-icon-btn" onclick="copyFromHistory(${index})">
+                        <i data-lucide="copy" style="width:18px;height:18px;"></i>
+                    </button>
+                `;
+                container.appendChild(row);
+            });
+            lucide.createIcons();
+        }
+
+        function copyFromHistory(index) {
+            navigator.clipboard.writeText(historyData[index].text);
+            alert("Copied to clipboard!");
+        }
+
+        function escapeHtml(text) {
+            return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        }
+
+        // ==================== GENERATOR PRESET CONFIG ====================
+        const IMGBB_API_KEY = "19efc3b500ba4008d6db0eb8cf5c11c4";
+        let selectedColor = "#0b132b"; 
+        let base64Logo = ""; 
+
+        document.querySelectorAll('.color-dot').forEach(dot => {
+            dot.addEventListener('click', (e) => {
+                document.querySelectorAll('.color-dot').forEach(d => d.classList.remove('active'));
+                e.target.classList.add('active');
+                selectedColor = e.target.getAttribute('data-color');
+            });
+        });
+
+        document.getElementById('logo-input').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const statusText = document.getElementById('upload-status');
+            const fileLabel = document.getElementById('file-label');
+            
+            fileLabel.innerText = file.name.length > 25 ? file.name.substring(0,22) + "..." : file.name;
+            statusText.innerText = "Processing asset locally...";
+            statusText.style.color = "var(--primary)";
+
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                base64Logo = event.target.result;
+                statusText.innerText = "Asset active. Syncing cloud storage...";
+            };
+            reader.readAsDataURL(file);
+
+            const formData = new FormData();
+            formData.append("image", file);
+
+            fetch(`https://api.imgbb.com/1/upload?key=${IMGBB_API_KEY}`, {
+                method: "POST",
+                body: formData
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    statusText.innerText = "Branding asset active & cloud synced! ✓";
+                    statusText.style.color = "var(--success)";
+                }
+            })
+            .catch(() => {
+                statusText.innerText = "Local deployment operational.";
+                statusText.style.color = "var(--success)";
+            });
+        });
+
+        document.getElementById('generate-btn').addEventListener('click', () => {
+            const textInput = document.getElementById('qr-text').value.trim();
+            const qrContainer = document.getElementById('qrcode');
+            const qrLogo = document.getElementById('qr-logo');
+            const downloadBtn = document.getElementById('download-btn');
+            const logoSize = document.getElementById('logo-size').value;
+
+            if (!textInput) {
+                alert("Action Denied: Content string cannot be empty.");
+                return;
+            }
+
+            qrContainer.innerHTML = "";
+            qrLogo.style.display = "none";
+
+            new QRCode(qrContainer, {
+                text: textInput,
+                width: 220,
+                height: 220,
+                colorDark: selectedColor,
+                colorLight: "#ffffff",
+                correctLevel: QRCode.CorrectLevel.H 
+            });
+
+            setTimeout(() => {
+                if (base64Logo) {
+                    qrLogo.src = base64Logo;
+                    qrLogo.style.width = logoSize + "px";
+                    qrLogo.style.height = logoSize + "px";
+                    qrLogo.style.display = "block";
+                }
+                downloadBtn.disabled = false;
+            }, 150);
+        });
+
+        document.getElementById('download-btn').addEventListener('click', () => {
+            const qrCanvas = document.querySelector('#qrcode canvas');
+            if (!qrCanvas) return;
+
+            const padding = 24; 
+            const finalCanvas = document.createElement('canvas');
+            finalCanvas.width = qrCanvas.width + (padding * 2);
+            finalCanvas.height = qrCanvas.height + (padding * 2);
+            const ctx = finalCanvas.getContext('2d');
+
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, finalCanvas.width, finalCanvas.height);
+            ctx.drawImage(qrCanvas, padding, padding);
+
+            const qrLogo = document.getElementById('qr-logo');
+            if (qrLogo.style.display !== "none" && qrLogo.src) {
+                const logoSize = parseInt(document.getElementById('logo-size').value);
+                const x = (finalCanvas.width - logoSize) / 2;
+                const y = (finalCanvas.height - logoSize) / 2;
+                
+                ctx.fillStyle = "#ffffff";
+                ctx.fillRect(x - 3, y - 3, logoSize + 6, logoSize + 6);
+                ctx.drawImage(qrLogo, x, y, logoSize, logoSize);
+            }
+
+            try {
+                const link = document.createElement('a');
+                link.download = 'ALHADI_Mobile_QR.png';
+                link.href = finalCanvas.toDataURL("image/png");
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            } catch (err) {
+                alert("Please tap and hold the QR code image to save it in this environment.");
+            }
+        });
+    </script>
+</body>
+  </html>
